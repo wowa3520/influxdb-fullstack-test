@@ -1,0 +1,130 @@
+﻿using System.Collections.Immutable;
+
+using Ardalis.GuardClauses;
+
+using InfluxDB.Client;
+using InfluxDB.Client.Core.Flux.Domain;
+
+using Microsoft.Extensions.Options;
+
+using Monitor.Database.Config;
+using Monitor.Domain;
+using Monitor.Domain.Entities;
+
+namespace Monitor.Database;
+
+public sealed class InfluxDbRepository : IInfluxRepository, IDisposable
+{
+    private readonly InfluxDBClient _client;
+    private readonly InfluxConfig _influxConfig;
+
+    public InfluxDbRepository(IOptions<InfluxConfig> optionsAccessor)
+    {
+        _influxConfig = optionsAccessor.Value;
+        _client = new InfluxDBClient(_influxConfig.InfluxUrl, _influxConfig.InfluxToken);
+    }
+
+    async Task<IReadOnlyList<string>> IInfluxRepository.GetImeisAsync()
+    {
+        var flux = $"""
+            from(bucket:"{_influxConfig.InfluxBucket}") 
+            |> range(start: -1h)
+            |> filter(fn: (r) => r._measurement == "{_influxConfig.InfluxMeasurement}")
+            |> keep(columns: ["imei"])
+            |> group()
+            |> distinct(column: "imei")
+            |> sort(columns: ["imei"])
+            """;
+
+        List<FluxTable> tables = await QueryFluxAsync(flux);
+
+        return tables
+            .SelectMany(table => table.Records)
+            .Select(record => record.GetValueByKey("_value")?.ToString() ?? string.Empty)
+            .Where(imei => !string.IsNullOrWhiteSpace(imei))
+            .ToImmutableList();
+    }
+
+    public async Task<IReadOnlyList<string>> GetFieldsAsync(string imei)
+    {
+        Guard.Against.NullOrWhiteSpace(imei, nameof(imei));
+        imei = EscapeFluxString(imei);
+
+        var flux = $"""
+            from(bucket:"{_influxConfig.InfluxBucket}") 
+            |> range(start: -30d)
+            |> filter(fn: (r) => r["_measurement"] == "{_influxConfig.InfluxMeasurement}")
+            |> filter(fn: (r) => r["imei"] == "{imei}")
+            |> keep(columns: ["_field"])
+            |> group()
+            |> distinct(column: "_field")
+            |> sort(columns: ["_field"])
+            """;
+
+        List<FluxTable> tables = await QueryFluxAsync(flux);
+
+        return tables
+            .SelectMany(table => table.Records)
+            .Select(record => record.GetValueByKey("_value")?.ToString() ?? string.Empty)
+            .Where(field => !string.IsNullOrWhiteSpace(field))
+            .ToImmutableList();
+    }
+
+    public async Task<IReadOnlyList<TelemetrySnapshot>> GetTelemetriesAsync(string imei)
+    {
+        Guard.Against.NullOrWhiteSpace(imei, nameof(imei));
+        imei = EscapeFluxString(imei);
+
+        var flux = $$"""
+            start = time(v: "2025-09-10T00:00:00Z")
+            stop  = time(v: "2025-09-11T00:00:00Z")
+
+            from(bucket:"{{_influxConfig.InfluxBucket}}") 
+            |> range(start: start, stop: stop)
+            |> filter(fn: (r) => r["_measurement"] == "{{_influxConfig.InfluxMeasurement}}" and r["imei"] == "{{imei}}")
+            |> filter(fn: (r) => r["_field"] == "speed" or r["_field"] == "fls485_level_2" or r["_field"] == "latitude" or r["_field"] == "longitude" or r["_field"] == "main_power_voltage" or r["_field"] == "event_time")
+            |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")
+            |> sort(columns: ["_time"])
+            |> map(fn: (r) => ({
+                r with
+                main_power_voltage: if exists r.main_power_voltage then float(v: r.main_power_voltage) / 1000.0 else  float(v: 0.0)
+            }))
+            """;
+
+        List<FluxTable> tables = await QueryFluxAsync(flux);
+
+        return tables.SelectMany(table => table.Records)
+            .Select(record => new TelemetrySnapshot
+            {
+                Imei = imei,
+                Time = record.GetTimeInDateTime() ?? DateTime.MinValue,
+                Speed = record.GetValueByKey("speed") as double? ?? 0.0,
+                Fls485Level2 = record.GetValueByKey("fls485_level_2") as double? ?? 0.0,
+                Location = new GeoPoint
+                {
+                    Latitude = record.GetValueByKey("latitude") as double? ?? 0.0,
+                    Longitude = record.GetValueByKey("longitude") as double? ?? 0.0,
+                    EventUnixTime = record.GetValueByKey("event_time") as long? ?? 0L,
+                },
+                MainPowerVoltage = record.GetValueByKey("main_power_voltage") as double? ?? 0.0,
+            })
+            .Where(telemetry => telemetry.Time != DateTime.MinValue)
+            .ToImmutableList();
+    }
+
+    private async Task<List<FluxTable>> QueryFluxAsync(string flux)
+    {
+        QueryApi queryApi = _client.GetQueryApi();
+        var tables = await queryApi.QueryAsync(flux, _influxConfig.InfluxOrg);
+        return tables;
+    }
+
+    private string EscapeFluxString(string value) =>
+        value.Replace("\\", "\\\\").Replace("\"", "\\\"");
+
+    public void Dispose()
+    {
+        _client.Dispose();
+        GC.SuppressFinalize(this);
+    }
+}
