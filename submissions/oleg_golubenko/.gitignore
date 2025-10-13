@@ -1,0 +1,7 @@
+.vs
+.env
+obj
+bin
+Properties
+appsettings.Development.json
+src/Monitor.Api/Monitor.Api.csproj.user

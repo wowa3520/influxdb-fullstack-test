@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="src/Monitor.Api/Monitor.Api.csproj" Id="1108dca4-789b-4f2a-9965-767d13c29251" />
+  <Project Path="src/Monitor.AppHost/Monitor.AppHost.csproj" Id="8835e8b4-ad5f-4fe6-bc64-0092c2bf29b6" />
+  <Project Path="src/Monitor.Database/Monitor.Database.csproj" Id="676c2239-bbc9-4e14-9a8d-0c1aa4c407e9" />
+  <Project Path="src/Monitor.Domain/Monitor.Domain.csproj" Id="f638e00d-c40a-4f71-94fb-4a59df67c456" />
+  <Project Path="src/Monitor.ServiceDefaults/Monitor.ServiceDefaults.csproj" />
+</Solution>
