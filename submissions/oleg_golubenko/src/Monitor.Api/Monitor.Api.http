@@ -1,0 +1,15 @@
+@Monitor.Api_HostAddress = https://localhost:7147
+
+GET {{Monitor.Api_HostAddress}}/api/imeis
+Accept: application/json
+
+###
+
+@imei=862059068490385
+GET {{Monitor.Api_HostAddress}}/api/fields?imei={{imei}}
+
+###
+
+GET {{Monitor.Api_HostAddress}}/api/telemetry?imei={{imei}}
+
+###
