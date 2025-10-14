@@ -42,9 +42,41 @@ public class MonitorController : Controller
     }
 
     [HttpGet("telemetry")]
-    public async Task<IActionResult> GetTelemetryAsync([FromQuery(Name = "imei")] string imei)
+    public async Task<IActionResult> GetTelemetryAsync(
+        [FromQuery(Name = "imei")] string imei,
+        [FromQuery(Name = "start")] string? start = null,
+        [FromQuery(Name = "end")] string? end = null)
     {
-        var telemetry = await _influxRepository.GetTelemetriesAsync(imei);
+        DateTime? startDate = null;
+        DateTime? endDate = null;
+
+        // Parse start date if provided
+        if (!string.IsNullOrWhiteSpace(start))
+        {
+            if (!DateTime.TryParse(start, out var parsedStart))
+            {
+                return BadRequest($"Invalid start date format: {start}");
+            }
+            startDate = parsedStart.ToUniversalTime();
+        }
+
+        // Parse end date if provided
+        if (!string.IsNullOrWhiteSpace(end))
+        {
+            if (!DateTime.TryParse(end, out var parsedEnd))
+            {
+                return BadRequest($"Invalid end date format: {end}");
+            }
+            endDate = parsedEnd.ToUniversalTime();
+        }
+
+        // Validate date range
+        if (startDate.HasValue && endDate.HasValue && startDate.Value >= endDate.Value)
+        {
+            return BadRequest("Start date must be earlier than end date");
+        }
+
+        var telemetry = await _influxRepository.GetTelemetriesAsync(imei, startDate, endDate);
 
         var series = new TelemetrySeriesDto
         {

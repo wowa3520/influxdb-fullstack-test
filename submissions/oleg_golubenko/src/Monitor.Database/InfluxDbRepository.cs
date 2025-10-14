@@ -72,12 +72,37 @@ public sealed class InfluxDbRepository : IInfluxRepository, IDisposable
 
     public async Task<IReadOnlyList<TelemetrySnapshot>> GetTelemetriesAsync(string imei)
     {
+        // Default to last 24 hours for backward compatibility
+        var end = DateTime.UtcNow;
+        var start = end.AddDays(-1);
+        return await GetTelemetriesAsync(imei, start, end);
+    }
+
+    public async Task<IReadOnlyList<TelemetrySnapshot>> GetTelemetriesAsync(string imei, DateTime? start, DateTime? end)
+    {
         Guard.Against.NullOrWhiteSpace(imei, nameof(imei));
         imei = EscapeFluxString(imei);
 
+        // Set default values if not provided
+        var startTime = start ?? DateTime.UtcNow.AddDays(-1);
+        var endTime = end ?? DateTime.UtcNow;
+
+        // Ensure times are in UTC
+        if (startTime.Kind != DateTimeKind.Utc)
+        {
+            startTime = DateTime.SpecifyKind(startTime, DateTimeKind.Utc);
+        }
+        if (endTime.Kind != DateTimeKind.Utc)
+        {
+            endTime = DateTime.SpecifyKind(endTime, DateTimeKind.Utc);
+        }
+
+        var startTimeStr = startTime.ToString("yyyy-MM-ddTHH:mm:ssZ");
+        var endTimeStr = endTime.ToString("yyyy-MM-ddTHH:mm:ssZ");
+
         var flux = $$"""
-            start = time(v: "2025-09-10T00:00:00Z")
-            stop  = time(v: "2025-09-11T00:00:00Z")
+            start = time(v: "{{startTimeStr}}")
+            stop  = time(v: "{{endTimeStr}}")
 
             from(bucket:"{{_influxConfig.Bucket}}") 
             |> range(start: start, stop: stop)

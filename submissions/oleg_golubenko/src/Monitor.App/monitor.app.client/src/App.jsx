@@ -3,6 +3,10 @@ import Container from 'react-bootstrap/Container';
 import Row from 'react-bootstrap/Row';
 import Col from 'react-bootstrap/Col';
 import Form from 'react-bootstrap/Form';
+import Button from 'react-bootstrap/Button';
+import DatePicker, { registerLocale } from 'react-datepicker';
+import { ru } from 'date-fns/locale';
+import moment from 'moment-timezone';
 import SpeedChart from './components/SpeedChart';
 import VoltageChart from './components/VoltageChart';
 import FuelLevelsChart from './components/FuelLevelsChart';
@@ -10,18 +14,37 @@ import FuelTotalChart from './components/FuelTotalChart';
 import TrackMap from './components/TrackMap';
 import { useTimeZone } from './contexts/TimeZoneContext';
 import './App.css';
+import 'react-datepicker/dist/react-datepicker.css';
+
+// Регистрируем русскую локаль для DatePicker
+registerLocale('ru', ru);
 
 function App() {
-    const { timeZone } = useTimeZone();
-    const [imeis, setImeis] = useState([]);
-    const [selectedImei, setSelectedImei] = useState('');
-    const [loading, setLoading] = useState(true);
-    const [speedData, setSpeedData] = useState([]);
-    const [voltageData, setVoltageData] = useState([]);
-    const [fuelLevelsData, setFuelLevelsData] = useState({});
-    const [fuelTotalData, setFuelTotalData] = useState([]);
-    const [trackData, setTrackData] = useState([]);
-    const [loadingTelemetry, setLoadingTelemetry] = useState(false);
+const { timeZone, isLoading: isLoadingTimeZone } = useTimeZone();
+const [imeis, setImeis] = useState([]);
+const [selectedImei, setSelectedImei] = useState('');
+const [loading, setLoading] = useState(true);
+const [speedData, setSpeedData] = useState([]);
+const [voltageData, setVoltageData] = useState([]);
+const [fuelLevelsData, setFuelLevelsData] = useState({});
+const [fuelTotalData, setFuelTotalData] = useState([]);
+const [trackData, setTrackData] = useState([]);
+const [loadingTelemetry, setLoadingTelemetry] = useState(false);
+    
+// Date range state - initialize with timezone when available
+const [startDate, setStartDate] = useState(() => {
+    return moment().subtract(1, 'days').toDate(); // Default to yesterday
+});
+const [endDate, setEndDate] = useState(() => {
+    return moment().toDate(); // Default to today
+});
+
+// Helper function to convert date to timezone-aware moment and then to UTC ISO
+const convertDateToUTCISO = (date) => {
+    if (!date || !timeZone) return null;
+    // Treat the selected date as being in the user's timezone
+    return moment.tz(date, timeZone).utc().toISOString();
+};
 
     useEffect(() => {
         const fetchImeis = async () => {
@@ -42,8 +65,8 @@ function App() {
         fetchImeis();
     }, []);
 
-    useEffect(() => {
-        if (!selectedImei) {
+    const fetchTelemetry = async () => {
+        if (!selectedImei || !timeZone) {
             setSpeedData([]);
             setVoltageData([]);
             setFuelLevelsData({});
@@ -52,33 +75,53 @@ function App() {
             return;
         }
 
-        const fetchTelemetry = async () => {
-            setLoadingTelemetry(true);
-            try {
-                const response = await fetch(`/api/telemetry?imei=${selectedImei}`);
-                if (!response.ok) {
-                    throw new Error('Failed to fetch telemetry');
-                }
-                const data = await response.json();
-                setSpeedData(data.series.speed);
-                setVoltageData(data.series.main_power_voltage);
-                setFuelLevelsData(data.series.fls485_levels);
-                setFuelTotalData(data.series.fls485_level_total);
-                setTrackData(data.track);
-            } catch (error) {
-                console.error('Error fetching telemetry:', error);
-                setSpeedData([]);
-                setVoltageData([]);
-                setFuelLevelsData({});
-                setFuelTotalData([]);
-                setTrackData([]);
-            } finally {
-                setLoadingTelemetry(false);
-            }
-        };
+        setLoadingTelemetry(true);
 
-        fetchTelemetry();
-    }, [selectedImei]);
+        try {
+            // Convert dates from local timezone to UTC ISO format
+            const startIso = convertDateToUTCISO(startDate);
+            const endIso = convertDateToUTCISO(endDate);
+            
+            if (!startIso || !endIso) {
+                throw new Error('Invalid date range');
+            }
+
+            const response = await fetch(`/api/telemetry?imei=${selectedImei}&start=${startIso}&end=${endIso}`);
+            if (!response.ok) {
+                throw new Error('Failed to fetch telemetry');
+            }
+            const data = await response.json();
+            setSpeedData(data.series.speed);
+            setVoltageData(data.series.main_power_voltage);
+            setFuelLevelsData(data.series.fls485_levels);
+            setFuelTotalData(data.series.fls485_level_total);
+            setTrackData(data.track);
+        } catch (error) {
+            console.error('Error fetching telemetry:', error);
+            setSpeedData([]);
+            setVoltageData([]);
+            setFuelLevelsData({});
+            setFuelTotalData([]);
+            setTrackData([]);
+        } finally {
+            setLoadingTelemetry(false);
+        }
+    };
+
+    // Update dates when timezone changes
+    useEffect(() => {
+        if (timeZone && !isLoadingTimeZone) {
+            // Re-initialize dates with proper timezone
+            setStartDate(moment.tz(timeZone).subtract(1, 'days').toDate());
+            setEndDate(moment.tz(timeZone).toDate());
+        }
+    }, [timeZone, isLoadingTimeZone]);
+
+    useEffect(() => {
+        if (!isLoadingTimeZone) {
+            fetchTelemetry();
+        }
+    }, [selectedImei, timeZone]); // Refetch when IMEI or timezone changes
 
     return (
         <Container className="mt-2 mb-4">
@@ -92,8 +135,18 @@ function App() {
                 </Col>
             </Row>
             <hr />
+            {isLoadingTimeZone && (
+                <Row className="mb-3">
+                    <Col xs="12">
+                        <div className="text-center text-muted">
+                            Загрузка настроек временной зоны...
+                        </div>
+                    </Col>
+                </Row>
+            )}
             <Row>
-                <Col xs="4">
+                <Col xs="12" lg="4" className="mb-3">
+                    <Form.Label>IMEI устройства</Form.Label>
                     <Form.Select
                         aria-label="Выберите IMEI"
                         value={selectedImei}
@@ -110,7 +163,69 @@ function App() {
                         ))}
                     </Form.Select>
                 </Col>
+                <Col xs="6" lg="3" className="mb-3">
+                    <Form.Label>
+                        Дата начала
+                    </Form.Label>
+                    <div>
+                        <DatePicker
+                            selected={startDate}
+                            onChange={(date) => setStartDate(date)}
+                            showTimeSelect
+                            dateFormat="dd/MM/yyyy HH:mm"
+                            timeFormat="HH:mm"
+                            timeIntervals={15}
+                            className="form-control"
+                            placeholderText="Выберите дату начала"
+                            maxDate={endDate}
+                            locale="ru"
+                            disabled={isLoadingTimeZone || !timeZone}
+                        />
+                    </div>
+                </Col>
+                <Col xs="6" lg="3" className="mb-3">
+                    <Form.Label>
+                        Дата окончания
+                    </Form.Label>
+                    <div>
+                        <DatePicker
+                            selected={endDate}
+                            onChange={(date) => setEndDate(date)}
+                            showTimeSelect
+                            dateFormat="dd/MM/yyyy HH:mm"
+                            timeFormat="HH:mm"
+                            timeIntervals={15}
+                            className="form-control"
+                            placeholderText="Выберите дату окончания"
+                            minDate={startDate}
+                            maxDate={timeZone ? moment.tz(timeZone).toDate() : new Date()}
+                            locale="ru"
+                            disabled={isLoadingTimeZone || !timeZone}
+                        />
+                    </div>
+                </Col>
+                <Col xs="12" lg="2" className="mb-3 d-flex align-items-end">
+                    <Button 
+                        variant="primary" 
+                        onClick={fetchTelemetry}
+                        disabled={!selectedImei || loadingTelemetry || isLoadingTimeZone || !timeZone}
+                        className="w-100"
+                    >
+                        {loadingTelemetry ? 'Загрузка...' : 'Обновить'}
+                    </Button>
+                </Col>
             </Row>
+            {selectedImei && startDate && endDate && timeZone && (
+                <Row className="mb-2">
+                    <Col xs="12">
+                        <small className="text-muted">
+                            Выбранный период: {moment.tz(startDate, timeZone).format('DD.MM.YYYY HH:mm')} - {moment.tz(endDate, timeZone).format('DD.MM.YYYY HH:mm')} ({timeZone})
+                            <br />
+                            UTC: {convertDateToUTCISO(startDate)} - {convertDateToUTCISO(endDate)}
+                        </small>
+                    </Col>
+                </Row>
+            )}
             {selectedImei && (
                 <>
                     <Row className="mt-4">
