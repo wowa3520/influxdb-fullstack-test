@@ -46,7 +46,7 @@ function FuelTotalChart({ data }) {
                 <Line 
                     type="monotone" 
                     dataKey="value" 
-                    stroke="#ffc658" 
+                    stroke="#22aa00" 
                     activeDot={{ r: 8 }}
                     name="Общий уровень топлива"
                 />

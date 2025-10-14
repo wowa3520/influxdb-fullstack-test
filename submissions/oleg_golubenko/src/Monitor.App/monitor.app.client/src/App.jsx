@@ -7,6 +7,7 @@ import SpeedChart from './components/SpeedChart';
 import VoltageChart from './components/VoltageChart';
 import FuelLevelsChart from './components/FuelLevelsChart';
 import FuelTotalChart from './components/FuelTotalChart';
+import TrackMap from './components/TrackMap';
 import { useTimeZone } from './contexts/TimeZoneContext';
 import './App.css';
 
@@ -19,6 +20,7 @@ function App() {
     const [voltageData, setVoltageData] = useState([]);
     const [fuelLevelsData, setFuelLevelsData] = useState({});
     const [fuelTotalData, setFuelTotalData] = useState([]);
+    const [trackData, setTrackData] = useState([]);
     const [loadingTelemetry, setLoadingTelemetry] = useState(false);
 
     useEffect(() => {
@@ -46,6 +48,7 @@ function App() {
             setVoltageData([]);
             setFuelLevelsData({});
             setFuelTotalData([]);
+            setTrackData([]);
             return;
         }
 
@@ -61,12 +64,14 @@ function App() {
                 setVoltageData(data.series.main_power_voltage);
                 setFuelLevelsData(data.series.fls485_levels);
                 setFuelTotalData(data.series.fls485_level_total);
+                setTrackData(data.track);
             } catch (error) {
                 console.error('Error fetching telemetry:', error);
                 setSpeedData([]);
                 setVoltageData([]);
                 setFuelLevelsData({});
                 setFuelTotalData([]);
+                setTrackData([]);
             } finally {
                 setLoadingTelemetry(false);
             }
@@ -108,6 +113,18 @@ function App() {
             </Row>
             {selectedImei && (
                 <>
+                    <Row className="mt-4">
+                        <Col xs="12">
+                            <h3>Маршрут на карте</h3>
+                            {loadingTelemetry ? (
+                                <div style={{ textAlign: 'center', padding: '20px' }}>
+                                    Загрузка данных...
+                                </div>
+                            ) : (
+                                <TrackMap data={trackData} />
+                            )}
+                        </Col>
+                    </Row>
                     <hr />
                     <Row>
                         <Col xs="12">
