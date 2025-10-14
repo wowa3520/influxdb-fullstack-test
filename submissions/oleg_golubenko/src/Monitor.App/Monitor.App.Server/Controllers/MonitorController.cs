@@ -76,16 +76,16 @@ public class MonitorController : Controller
             return BadRequest("Start date must be earlier than end date");
         }
 
-        var telemetryResult = await _influxRepository.GetTelemetriesWithMetadataAsync(imei, startDate, endDate);
+        var telemetryResult = await _influxRepository.GetTelemetriesAsync(imei, startDate, endDate);
         var telemetry = telemetryResult.Data;
 
         var series = new TelemetrySeriesDto
         {
             Speed = telemetry
-                .Select(t => new TimeValueDto
+                .Select(t => new TimeIntValueDto
                 {
                     Time = FormatTime(t.Time),
-                    Value = t.Speed
+                    Value = Convert.ToInt64(t.Speed)
                 })
                 .ToList(),
 
@@ -95,19 +95,19 @@ public class MonitorController : Controller
                 .ToDictionary(
                     level => level,
                     level => telemetry
-                        .Select(t => new TimeValueDto
+                        .Select(t => new TimeIntValueDto
                         {
                             Time = FormatTime(t.Time),
-                            Value = t.Fls485Levels.GetValueOrDefault(level, 0.0)
+                            Value = Convert.ToInt64(t.Fls485Levels.GetValueOrDefault(level, 0.0))
                         })
                         .ToList()
                 ),
 
             Fls485LevelTotal = telemetry
-                .Select(t => new TimeValueDto
+                .Select(t => new TimeIntValueDto
                 {
                     Time = FormatTime(t.Time),
-                    Value = t.Fls485Levels.Values.Sum()
+                    Value = Convert.ToInt64(t.Fls485Levels.Values.Sum())
                 })
                 .ToList(),
 
@@ -115,7 +115,7 @@ public class MonitorController : Controller
                 .Select(t => new TimeValueDto
                 {
                     Time = FormatTime(t.Time),
-                    Value = t.MainPowerVoltage
+                    Value = Math.Round(t.MainPowerVoltage, 2)
                 })
                 .ToList()
         };

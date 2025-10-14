@@ -5,16 +5,25 @@ namespace Monitor.App.Server.Controllers.DTOs;
 public class TelemetrySeriesDto
 {
     [JsonPropertyName("speed")]
-    public required List<TimeValueDto> Speed { get; set; }
+    public required List<TimeIntValueDto> Speed { get; set; }
 
     [JsonPropertyName("fls485_levels")]
-    public required Dictionary<int, List<TimeValueDto>> Fls485Levels { get; set; }
+    public required Dictionary<int, List<TimeIntValueDto>> Fls485Levels { get; set; }
 
     [JsonPropertyName("fls485_level_total")]
-    public required List<TimeValueDto> Fls485LevelTotal { get; set; }
+    public required List<TimeIntValueDto> Fls485LevelTotal { get; set; }
 
     [JsonPropertyName("main_power_voltage")]
     public required List<TimeValueDto> MainPowerVoltage { get; set; }
+}
+
+public class TimeIntValueDto
+{
+    [JsonPropertyName("time")]
+    public required string Time { get; set; }
+
+    [JsonPropertyName("value")]
+    public required long Value { get; set; }
 }
 
 public class TimeValueDto
