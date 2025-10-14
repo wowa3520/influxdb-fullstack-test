@@ -9,6 +9,8 @@ namespace Monitor.App.Server.Controllers;
 [Route("api")]
 public class MonitorController : Controller
 {
+    private const string Iso8601TimestampFormat = "yyyy-MM-ddTHH:mm:ssZ";
+
     private readonly IInfluxRepository _influxRepository;
     private readonly IConfiguration _configuration;
 
@@ -47,25 +49,39 @@ public class MonitorController : Controller
         var series = new TelemetrySeriesDto
         {
             Speed = telemetry
-                .Take(10).Select(t => new TimeValueDto
+                .Select(t => new TimeValueDto
                 {
-                    Time = t.Time.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ"),
+                    Time = FormatTime(t.Time),
                     Value = t.Speed
                 })
                 .ToList(),
 
-            Fls485Level2 = telemetry
-                .Take(10).Select(t => new TimeValueDto
+            Fls485Levels = telemetry
+                .SelectMany(t => t.Fls485Levels.Keys)
+                .Distinct()
+                .ToDictionary(
+                    level => level,
+                    level => telemetry
+                        .Select(t => new TimeValueDto
+                        {
+                            Time = FormatTime(t.Time),
+                            Value = t.Fls485Levels.GetValueOrDefault(level, 0.0)
+                        })
+                        .ToList()
+                ),
+
+            Fls485LevelTotal = telemetry
+                .Select(t => new TimeValueDto
                 {
-                    Time = t.Time.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ"),
-                    Value = t.Fls485Level2
+                    Time = FormatTime(t.Time),
+                    Value = t.Fls485Levels.Values.Sum()
                 })
                 .ToList(),
 
             MainPowerVoltage = telemetry
-                .Take(10).Select(t => new TimeValueDto
+                .Select(t => new TimeValueDto
                 {
-                    Time = t.Time.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ"),
+                    Time = FormatTime(t.Time),
                     Value = t.MainPowerVoltage
                 })
                 .ToList()
@@ -73,10 +89,9 @@ public class MonitorController : Controller
 
         var track = telemetry
             .Where(t => t.Location != null)
-            .Take(10)
             .Select(t => new TrackPointDto
             {
-                Time = t.Time.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ"),
+                Time = FormatTime(t.Time),
                 Lat = t.Location!.Latitude,
                 Lon = t.Location!.Longitude,
                 EventTime = new DateTimeOffset(t.Time).ToUnixTimeSeconds()
@@ -91,4 +106,6 @@ public class MonitorController : Controller
 
         return Ok(response);
     }
+
+    private static string FormatTime(DateTime time) => time.ToUniversalTime().ToString(Iso8601TimestampFormat);
 }

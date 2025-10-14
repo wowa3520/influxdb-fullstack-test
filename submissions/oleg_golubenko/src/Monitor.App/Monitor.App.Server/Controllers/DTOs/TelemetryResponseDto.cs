@@ -7,8 +7,11 @@ public class TelemetrySeriesDto
     [JsonPropertyName("speed")]
     public required List<TimeValueDto> Speed { get; set; }
 
-    [JsonPropertyName("fls485_level_2")]
-    public required List<TimeValueDto> Fls485Level2 { get; set; }
+    [JsonPropertyName("fls485_levels")]
+    public required Dictionary<int, List<TimeValueDto>> Fls485Levels { get; set; }
+
+    [JsonPropertyName("fls485_level_total")]
+    public required List<TimeValueDto> Fls485LevelTotal { get; set; }
 
     [JsonPropertyName("main_power_voltage")]
     public required List<TimeValueDto> MainPowerVoltage { get; set; }

@@ -82,7 +82,8 @@ public sealed class InfluxDbRepository : IInfluxRepository, IDisposable
             from(bucket:"{{_influxConfig.Bucket}}") 
             |> range(start: start, stop: stop)
             |> filter(fn: (r) => r["_measurement"] == "{{_influxConfig.Measurement}}" and r["imei"] == "{{imei}}")
-            |> filter(fn: (r) => r["_field"] == "speed" or r["_field"] == "fls485_level_2" or r["_field"] == "latitude" or r["_field"] == "longitude" or r["_field"] == "main_power_voltage" or r["_field"] == "event_time")
+            |> filter(fn: (r) => r["_field"] == "speed" or r["_field"] == "fls485_level_1" or r["_field"] == "fls485_level_2" or r["_field"] == "fls485_level_3" or r["_field"] == "fls485_level_4" or r["_field"] == "latitude" or r["_field"] == "longitude" or r["_field"] == "main_power_voltage" or r["_field"] == "event_time")
+            |> aggregateWindow(every: 10m, fn: mean, createEmpty: false)
             |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")
             |> sort(columns: ["_time"])
             |> map(fn: (r) => ({
@@ -99,7 +100,13 @@ public sealed class InfluxDbRepository : IInfluxRepository, IDisposable
                 Imei = imei,
                 Time = record.GetTimeInDateTime() ?? DateTime.MinValue,
                 Speed = record.GetValueByKey("speed") as double? ?? 0.0,
-                Fls485Level2 = record.GetValueByKey("fls485_level_2") as double? ?? 0.0,
+                Fls485Levels = new Dictionary<int, double>
+                {
+                    [1] = record.GetValueByKey("fls485_level_1") as double? ?? 0.0,
+                    [2] = record.GetValueByKey("fls485_level_2") as double? ?? 0.0,
+                    [3] = record.GetValueByKey("fls485_level_3") as double? ?? 0.0,
+                    [4] = record.GetValueByKey("fls485_level_4") as double? ?? 0.0
+                },
                 Location = new GeoPoint
                 {
                     Latitude = record.GetValueByKey("latitude") as double? ?? 0.0,

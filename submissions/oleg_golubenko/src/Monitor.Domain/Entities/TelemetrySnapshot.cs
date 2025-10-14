@@ -10,7 +10,7 @@ public class TelemetrySnapshot
 
     public double Speed { get; set; }
 
-    public double Fls485Level2 { get; set; }
+    public Dictionary<int, double> Fls485Levels { get; set; } = new();
 
     public double MainPowerVoltage { get; set; }
 }
