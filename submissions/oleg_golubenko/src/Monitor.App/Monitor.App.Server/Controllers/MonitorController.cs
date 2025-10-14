@@ -10,10 +10,12 @@ namespace Monitor.App.Server.Controllers;
 public class MonitorController : Controller
 {
     private readonly IInfluxRepository _influxRepository;
+    private readonly IConfiguration _configuration;
 
-    public MonitorController(IInfluxRepository influxRepository)
+    public MonitorController(IInfluxRepository influxRepository, IConfiguration configuration)
     {
         _influxRepository = influxRepository;
+        _configuration = configuration;
     }
 
     [HttpGet("imeis")]
@@ -21,6 +23,13 @@ public class MonitorController : Controller
     {
         var imeis = await _influxRepository.GetImeisAsync();
         return Ok(imeis);
+    }
+
+    [HttpGet("timezone")]
+    public IActionResult GetTimeZone()
+    {
+        var timeZone = _configuration["TZ"] ?? "UTC";
+        return Ok(new { timeZone });
     }
 
     [HttpGet("fields")]

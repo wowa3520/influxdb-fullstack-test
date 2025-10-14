@@ -47,9 +47,11 @@ export default defineConfig({
     },
     server: {
         proxy: {
-            '^/api*': {
+            '/api': {
                 target,
-                secure: false
+                secure: false,
+                changeOrigin: true,
+                rewrite: (path) => path
             }
         },
         port: parseInt(env.DEV_SERVER_PORT || '64053'),
