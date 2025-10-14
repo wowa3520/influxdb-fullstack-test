@@ -70,8 +70,6 @@ public sealed class InfluxDbRepository : IInfluxRepository, IDisposable
             .ToImmutableList();
     }
 
-
-
     public async Task<TelemetryResult> GetTelemetriesAsync(
         string imei,
         DateTime? start = null,
@@ -115,7 +113,8 @@ public sealed class InfluxDbRepository : IInfluxRepository, IDisposable
             |> sort(columns: ["_time"])
             |> map(fn: (r) => ({
                 r with
-                main_power_voltage: if exists r.main_power_voltage then float(v: r.main_power_voltage) / 1000.0 else float(v: 0.0)
+                main_power_voltage: if exists r.main_power_voltage then float(v: r.main_power_voltage) / 1000.0 else float(v: 0.0),
+                event_time: if exists r.event_time then int(v: r.event_time) else int(v: 0)
             }))
             """;
 
@@ -138,7 +137,7 @@ public sealed class InfluxDbRepository : IInfluxRepository, IDisposable
                 {
                     Latitude = record.GetValueByKey("latitude") as double? ?? 0.0,
                     Longitude = record.GetValueByKey("longitude") as double? ?? 0.0,
-                    EventUnixTime = record.GetValueByKey("event_time") as long? ?? 0L,
+                    EventUnixTime = ConvertToUnixSeconds(record.GetValueByKey("event_time")),
                 },
                 MainPowerVoltage = record.GetValueByKey("main_power_voltage") as double? ?? 0.0,
             })
@@ -153,42 +152,68 @@ public sealed class InfluxDbRepository : IInfluxRepository, IDisposable
         };
     }
 
-    private async Task<List<FluxTable>> QueryFluxAsync(string flux)
+    private static long ConvertToUnixSeconds(object? eventTime)
     {
-        QueryApi queryApi = _client.GetQueryApi();
-        var tables = await queryApi.QueryAsync(flux, _influxConfig.Org);
-        return tables;
+        if (eventTime == null)
+        {
+            return 0L;
+        }
+
+        // If it's already a long/int, return as is (assuming it's already UNIX seconds)
+        if (eventTime is long longValue)
+        {
+            return longValue;
+        }
+
+        if (eventTime is int intValue)
+        {
+            return intValue;
+        }
+
+        // If it's a string, try to parse it as integer
+        if (eventTime is string stringValue)
+        {
+            if (long.TryParse(stringValue, out var parsedValue))
+            {
+                return parsedValue;
+            }
+        }
+
+        // If it's a double, convert to long
+        if (eventTime is double doubleValue)
+        {
+            return (long)doubleValue;
+        }
+
+        return 0L;
     }
+
+    private Task<List<FluxTable>> QueryFluxAsync(string flux) =>
+        _client.GetQueryApi().QueryAsync(flux, _influxConfig.Org);
 
     private string EscapeFluxString(string value) =>
         value.Replace("\\", "\\\\").Replace("\"", "\\\"");
 
-    private string GetAggregationWindow(TimeSpan duration)
+    private string GetAggregationWindow(TimeSpan duration) => duration.TotalHours switch
     {
-        return duration.TotalHours switch
-        {
-            <= 6 => "1m",
-            <= 24 => "5m",
-            <= 168 => "30m",
-            <= 672 => "2h",
-            <= 4320 => "12h",
-            _ => "1d"
-        };
-    }
+        <= 6 => "1m",
+        <= 24 => "5m",
+        <= 168 => "30m",
+        <= 672 => "2h",
+        <= 4320 => "12h",
+        _ => "1d"
+    };
 
-    private string GetAggregationDescription(string window)
+    private string GetAggregationDescription(string window) => window switch
     {
-        return window switch
-        {
-            "1m" => "1 минута (детальные данные)",
-            "5m" => "5 минут (средние значения)",
-            "30m" => "30 минут (средние значения)",
-            "2h" => "2 часа (средние значения)",
-            "12h" => "12 часов (средние значения)",
-            "1d" => "1 день (средние значения)",
-            _ => $"Интервал: {window}"
-        };
-    }
+        "1m" => "1 минута (детальные данные)",
+        "5m" => "5 минут (средние значения)",
+        "30m" => "30 минут (средние значения)",
+        "2h" => "2 часа (средние значения)",
+        "12h" => "12 часов (средние значения)",
+        "1d" => "1 день (средние значения)",
+        _ => $"Интервал: {window}"
+    };
 
     private static bool HasValidCoordinates(GeoPoint? location)
     {
