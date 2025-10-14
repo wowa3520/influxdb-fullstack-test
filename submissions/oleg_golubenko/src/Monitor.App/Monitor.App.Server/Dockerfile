@@ -20,7 +20,7 @@ FROM with-node AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 COPY ["src/Monitor.App/Monitor.App.Server/Monitor.App.Server.csproj", "src/Monitor.App/Monitor.App.Server/"]
-COPY ["monitor.app.client/monitor.app.client.esproj", "monitor.app.client/"]
+COPY ["src/Monitor.App/monitor.app.client/monitor.app.client.esproj", "src/Monitor.App/monitor.app.client/"]
 RUN dotnet restore "./src/Monitor.App/Monitor.App.Server/Monitor.App.Server.csproj"
 COPY . .
 WORKDIR "/src/src/Monitor.App/Monitor.App.Server"
