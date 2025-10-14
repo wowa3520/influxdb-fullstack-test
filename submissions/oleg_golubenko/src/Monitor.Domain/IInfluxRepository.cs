@@ -11,4 +11,6 @@ public interface IInfluxRepository
     Task<IReadOnlyList<TelemetrySnapshot>> GetTelemetriesAsync(string imei);
 
     Task<IReadOnlyList<TelemetrySnapshot>> GetTelemetriesAsync(string imei, DateTime? start, DateTime? end);
+
+    Task<TelemetryResult> GetTelemetriesWithMetadataAsync(string imei, DateTime? start = null, DateTime? end = null);
 }

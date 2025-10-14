@@ -27,9 +27,10 @@ const [loading, setLoading] = useState(true);
 const [speedData, setSpeedData] = useState([]);
 const [voltageData, setVoltageData] = useState([]);
 const [fuelLevelsData, setFuelLevelsData] = useState({});
-const [fuelTotalData, setFuelTotalData] = useState([]);
-const [trackData, setTrackData] = useState([]);
-const [loadingTelemetry, setLoadingTelemetry] = useState(false);
+    const [fuelTotalData, setFuelTotalData] = useState([]);
+    const [trackData, setTrackData] = useState([]);
+    const [loadingTelemetry, setLoadingTelemetry] = useState(false);
+    const [aggregationInfo, setAggregationInfo] = useState(null);
     
 // Date range state - initialize with timezone when available
 const [startDate, setStartDate] = useState(() => {
@@ -72,6 +73,7 @@ const convertDateToUTCISO = (date) => {
             setFuelLevelsData({});
             setFuelTotalData([]);
             setTrackData([]);
+            setAggregationInfo(null);
             return;
         }
 
@@ -96,6 +98,10 @@ const convertDateToUTCISO = (date) => {
             setFuelLevelsData(data.series.fls485_levels);
             setFuelTotalData(data.series.fls485_level_total);
             setTrackData(data.track);
+            setAggregationInfo({
+                window: data.aggregation_window,
+                description: data.aggregation_description
+            });
         } catch (error) {
             console.error('Error fetching telemetry:', error);
             setSpeedData([]);
@@ -103,6 +109,7 @@ const convertDateToUTCISO = (date) => {
             setFuelLevelsData({});
             setFuelTotalData([]);
             setTrackData([]);
+            setAggregationInfo(null);
         } finally {
             setLoadingTelemetry(false);
         }
@@ -126,8 +133,8 @@ const convertDateToUTCISO = (date) => {
     return (
         <Container className="mt-2 mb-4">
             <Row>
-                <Col xs="6"><h1>Monitor</h1></Col>
-                <Col xs="6" style={{ textAlign: 'right', display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
+                <Col xs="12" lg="6"><h1>Monitor</h1></Col>
+                <Col xs="12" lg="6" style={{ textAlign: 'right', display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
                     <div aria-live="polite" style={{ fontSize: '0.95rem' }}>
                         <span style={{ color: '#6c757d', marginRight: 6 }}>Часовой пояс:</span>
                         <strong>{timeZone || '—'}</strong>
@@ -222,6 +229,12 @@ const convertDateToUTCISO = (date) => {
                             Выбранный период: {moment.tz(startDate, timeZone).format('DD.MM.YYYY HH:mm')} - {moment.tz(endDate, timeZone).format('DD.MM.YYYY HH:mm')} ({timeZone})
                             <br />
                             UTC: {convertDateToUTCISO(startDate)} - {convertDateToUTCISO(endDate)}
+                            {aggregationInfo && (
+                                <>
+                                    <br />
+                                    <strong>Интервал агрегации:</strong> {aggregationInfo.description}
+                                </>
+                            )}
                         </small>
                     </Col>
                 </Row>
@@ -249,7 +262,7 @@ const convertDateToUTCISO = (date) => {
                                     Загрузка данных...
                                 </div>
                             ) : (
-                                <SpeedChart data={speedData} />
+                                <SpeedChart data={speedData} aggregationInfo={aggregationInfo} />
                             )}
                         </Col>
                     </Row>
@@ -262,7 +275,7 @@ const convertDateToUTCISO = (date) => {
                                     Загрузка данных...
                                 </div>
                             ) : (
-                                <VoltageChart data={voltageData} />
+                                <VoltageChart data={voltageData} aggregationInfo={aggregationInfo} />
                             )}
                         </Col>
                     </Row>
@@ -275,7 +288,7 @@ const convertDateToUTCISO = (date) => {
                                     Загрузка данных...
                                 </div>
                             ) : (
-                                <FuelLevelsChart data={fuelLevelsData} />
+                                <FuelLevelsChart data={fuelLevelsData} aggregationInfo={aggregationInfo} />
                             )}
                         </Col>
                     </Row>
@@ -288,7 +301,7 @@ const convertDateToUTCISO = (date) => {
                                     Загрузка данных...
                                 </div>
                             ) : (
-                                <FuelTotalChart data={fuelTotalData} />
+                                <FuelTotalChart data={fuelTotalData} aggregationInfo={aggregationInfo} />
                             )}
                         </Col>
                     </Row>

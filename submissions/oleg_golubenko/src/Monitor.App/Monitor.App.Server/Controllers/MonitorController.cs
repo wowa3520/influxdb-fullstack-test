@@ -76,7 +76,8 @@ public class MonitorController : Controller
             return BadRequest("Start date must be earlier than end date");
         }
 
-        var telemetry = await _influxRepository.GetTelemetriesAsync(imei, startDate, endDate);
+        var telemetryResult = await _influxRepository.GetTelemetriesWithMetadataAsync(imei, startDate, endDate);
+        var telemetry = telemetryResult.Data;
 
         var series = new TelemetrySeriesDto
         {
@@ -133,7 +134,9 @@ public class MonitorController : Controller
         var response = new TelemetryResponseDto
         {
             Series = series,
-            Track = track
+            Track = track,
+            AggregationWindow = telemetryResult.AggregationWindow,
+            AggregationDescription = telemetryResult.AggregationDescription
         };
 
         return Ok(response);

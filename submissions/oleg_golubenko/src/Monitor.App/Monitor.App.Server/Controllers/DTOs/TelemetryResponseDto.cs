@@ -48,4 +48,10 @@ public class TelemetryResponseDto
 
     [JsonPropertyName("track")]
     public required List<TrackPointDto> Track { get; set; }
+
+    [JsonPropertyName("aggregation_window")]
+    public required string AggregationWindow { get; set; }
+
+    [JsonPropertyName("aggregation_description")]
+    public required string AggregationDescription { get; set; }
 }
