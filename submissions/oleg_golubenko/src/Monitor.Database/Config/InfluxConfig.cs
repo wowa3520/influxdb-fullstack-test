@@ -5,20 +5,17 @@ namespace Monitor.Database.Config;
 public class InfluxConfig
 {
     [Required]
-    public required string InfluxUrl { get; set; }
+    public required string Url { get; set; }
 
     [Required]
-    public required string InfluxOrg { get; set; }
+    public required string Org { get; set; }
 
     [Required]
-    public required string InfluxBucket { get; set; }
+    public required string Bucket { get; set; }
 
     [Required]
-    public required string InfluxMeasurement { get; set; }
+    public required string Measurement { get; set; }
 
     [Required]
-    public required string InfluxToken { get; set; }
-
-    [Required]
-    public required string Tz { get; set; }
+    public required string Token { get; set; }
 }

@@ -1,0 +1,16 @@
+@Monitor.App.Server_HostAddress = http://localhost:5126
+
+
+GET {{Monitor.App.Server_HostAddress}}/api/imeis
+Accept: application/json
+
+###
+
+@imei=862059068490385
+GET {{Monitor.App.Server_HostAddress}}/api/fields?imei={{imei}}
+
+###
+
+GET {{Monitor.App.Server_HostAddress}}/api/telemetry?imei={{imei}}
+
+###

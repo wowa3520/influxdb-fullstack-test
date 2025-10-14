@@ -21,15 +21,15 @@ public sealed class InfluxDbRepository : IInfluxRepository, IDisposable
     public InfluxDbRepository(IOptions<InfluxConfig> optionsAccessor)
     {
         _influxConfig = optionsAccessor.Value;
-        _client = new InfluxDBClient(_influxConfig.InfluxUrl, _influxConfig.InfluxToken);
+        _client = new InfluxDBClient(_influxConfig.Url, _influxConfig.Token);
     }
 
     async Task<IReadOnlyList<string>> IInfluxRepository.GetImeisAsync()
     {
         var flux = $"""
-            from(bucket:"{_influxConfig.InfluxBucket}") 
+            from(bucket:"{_influxConfig.Bucket}") 
             |> range(start: -1h)
-            |> filter(fn: (r) => r._measurement == "{_influxConfig.InfluxMeasurement}")
+            |> filter(fn: (r) => r._measurement == "{_influxConfig.Measurement}")
             |> keep(columns: ["imei"])
             |> group()
             |> distinct(column: "imei")
@@ -51,9 +51,9 @@ public sealed class InfluxDbRepository : IInfluxRepository, IDisposable
         imei = EscapeFluxString(imei);
 
         var flux = $"""
-            from(bucket:"{_influxConfig.InfluxBucket}") 
+            from(bucket:"{_influxConfig.Bucket}") 
             |> range(start: -30d)
-            |> filter(fn: (r) => r["_measurement"] == "{_influxConfig.InfluxMeasurement}")
+            |> filter(fn: (r) => r["_measurement"] == "{_influxConfig.Measurement}")
             |> filter(fn: (r) => r["imei"] == "{imei}")
             |> keep(columns: ["_field"])
             |> group()
@@ -79,9 +79,9 @@ public sealed class InfluxDbRepository : IInfluxRepository, IDisposable
             start = time(v: "2025-09-10T00:00:00Z")
             stop  = time(v: "2025-09-11T00:00:00Z")
 
-            from(bucket:"{{_influxConfig.InfluxBucket}}") 
+            from(bucket:"{{_influxConfig.Bucket}}") 
             |> range(start: start, stop: stop)
-            |> filter(fn: (r) => r["_measurement"] == "{{_influxConfig.InfluxMeasurement}}" and r["imei"] == "{{imei}}")
+            |> filter(fn: (r) => r["_measurement"] == "{{_influxConfig.Measurement}}" and r["imei"] == "{{imei}}")
             |> filter(fn: (r) => r["_field"] == "speed" or r["_field"] == "fls485_level_2" or r["_field"] == "latitude" or r["_field"] == "longitude" or r["_field"] == "main_power_voltage" or r["_field"] == "event_time")
             |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")
             |> sort(columns: ["_time"])
@@ -115,7 +115,7 @@ public sealed class InfluxDbRepository : IInfluxRepository, IDisposable
     private async Task<List<FluxTable>> QueryFluxAsync(string flux)
     {
         QueryApi queryApi = _client.GetQueryApi();
-        var tables = await queryApi.QueryAsync(flux, _influxConfig.InfluxOrg);
+        var tables = await queryApi.QueryAsync(flux, _influxConfig.Org);
         return tables;
     }
 
