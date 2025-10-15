@@ -22,7 +22,7 @@ L.Marker.prototype.options.icon = L.icon({
 });
 
 function TrackMap({ data }) {
-    // Функция для форматирования UTC времени в локальное время в формате "12:00 21.12.2025"
+    // Function to format UTC time to local time in the format "HH:mm:ss DD.MM.YYYY"
     const formatTime = (utcTimeString) => {
         return moment.utc(utcTimeString).local().format('HH:mm:ss DD.MM.YYYY');
     };
@@ -35,38 +35,38 @@ function TrackMap({ data }) {
         );
     }
 
-    // Подготовка данных для карты
+    // Prepare data for the map
     const trackPoints = data.map(point => [point.lat, point.lon]);
     
-    // Вычисляем границы маршрута
+    // Calculate route bounds
     const latitudes = data.map(point => point.lat);
     const longitudes = data.map(point => point.lon);
     
     const bounds = [
-        [Math.min(...latitudes), Math.min(...longitudes)], // юго-западный угол
-        [Math.max(...latitudes), Math.max(...longitudes)]  // северо-восточный угол
+        [Math.min(...latitudes), Math.min(...longitudes)], // south-west corner
+        [Math.max(...latitudes), Math.max(...longitudes)]  // north-east corner
     ];
 
-    // Вычисляем центр карты
+    // Calculate the map center
     const center = [
         (Math.min(...latitudes) + Math.max(...latitudes)) / 2,
         (Math.min(...longitudes) + Math.max(...longitudes)) / 2
     ];
 
-    // Определяем начальную и конечную точки
+    // Determine the start and end points
     const startPoint = data[0];
     const endPoint = data[data.length - 1];
 
-    // Компонент для автоматического масштабирования карты под маршрут
+    // Component to automatically fit the map to the route
     const FitBoundsController = ({ bounds }) => {
         const map = useMap();
         
         useEffect(() => {
-            if (bounds && bounds.length === 2) {
-                // Устанавливаем границы с отступами для лучшего отображения
+                if (bounds && bounds.length === 2) {
+                // Set bounds with padding for better display
                 map.fitBounds(bounds, { 
                     padding: [20, 20],
-                    maxZoom: 16 // ограничиваем максимальное приближение
+                    maxZoom: 16 // limit maximum zoom
                 });
             }
         }, [map, bounds]);
@@ -87,7 +87,7 @@ function TrackMap({ data }) {
                     attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                 />
                 
-                {/* Маршрут */}
+                {/* Route */}
                 <Polyline 
                     positions={trackPoints} 
                     color="blue" 
@@ -95,7 +95,7 @@ function TrackMap({ data }) {
                     opacity={0.7}
                 />
                 
-                {/* Начальная точка (зеленая) */}
+                {/* Start point (green) */}
                 <CircleMarker 
                     center={[startPoint.lat, startPoint.lon]} 
                     radius={8}
@@ -112,7 +112,7 @@ function TrackMap({ data }) {
                     </Tooltip>
                 </CircleMarker>
                 
-                {/* Конечная точка (красная) */}
+                {/* End point (red) */}
                 <CircleMarker 
                     center={[endPoint.lat, endPoint.lon]} 
                     radius={8}
@@ -129,7 +129,7 @@ function TrackMap({ data }) {
                     </Tooltip>
                 </CircleMarker>
                 
-                {/* Промежуточные точки (только для детального просмотра, если точек немного) */}
+                {/* Intermediate points (only for detailed view if there are few points) */}
                 {data.length <= 50 && data.slice(1, -1).map((point, index) => (
                     <CircleMarker 
                         key={index}

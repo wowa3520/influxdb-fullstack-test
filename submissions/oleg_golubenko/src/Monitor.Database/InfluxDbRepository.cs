@@ -27,7 +27,7 @@ public sealed class InfluxDbRepository : IInfluxRepository, IDisposable
         _client = new InfluxDBClient(_influxConfig.Url, _influxConfig.Token);
     }
 
-    async Task<IReadOnlyList<string>> IInfluxRepository.GetImeisAsync()
+    public async Task<IReadOnlyList<string>> GetImeisAsync()
     {
         var flux = $"""
             from(bucket:"{_influxConfig.Bucket}") 
@@ -90,6 +90,7 @@ public sealed class InfluxDbRepository : IInfluxRepository, IDisposable
         {
             startTime = DateTime.SpecifyKind(startTime, DateTimeKind.Utc);
         }
+
         if (endTime.Kind != DateTimeKind.Utc)
         {
             endTime = DateTime.SpecifyKind(endTime, DateTimeKind.Utc);

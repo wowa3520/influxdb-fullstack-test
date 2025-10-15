@@ -2,17 +2,17 @@
 
 public class TelemetrySnapshot
 {
-    public required string Imei { get; set; }
+    public required string Imei { get; init; }
 
-    public DateTime Time { get; set; }
+    public DateTime Time { get; init; }
 
-    public required long EventTime { get; set; }
+    public required long EventTime { get; init; }
 
-    public GeoPoint? Location { get; set; }
+    public GeoPoint? Location { get; init; }
 
-    public double Speed { get; set; }
+    public double Speed { get; init; }
 
-    public Dictionary<int, double> Fls485Levels { get; set; } = new();
+    public Dictionary<int, double> Fls485Levels { get; init; } = new();
 
-    public double MainPowerVoltage { get; set; }
+    public double MainPowerVoltage { get; init; }
 }

@@ -1,8 +1,8 @@
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import moment from 'moment';
 
-function SpeedChart({ data, aggregationInfo }) {
-    // Функция для форматирования UTC времени в локальное время в формате "12:00 21.12.2025"
+function SpeedChart({ data }) {
+    // Function to format UTC time into local time in the format "12:00 21.12.2025"
     const formatTime = (utcTimeString) => {
         return moment.utc(utcTimeString).local().format('HH:mm:ss DD.MM.YYYY');
     };
@@ -15,14 +15,12 @@ function SpeedChart({ data, aggregationInfo }) {
         );
     }
 
-    // Преобразуем данные, форматируя время
+    // Transform the data, formatting the time
     const formattedData = data.map(item => ({
         ...item,
         time: formatTime(item.time),
         originalTime: item.time
     }));
-
-    console.log(formattedData);
 
     return (
         <ResponsiveContainer width="100%" height={600}>

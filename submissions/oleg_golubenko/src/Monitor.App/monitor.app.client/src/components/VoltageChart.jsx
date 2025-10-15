@@ -1,8 +1,8 @@
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import moment from 'moment';
 
-function VoltageChart({ data, aggregationInfo }) {
-    // Функция для форматирования UTC времени в локальное время в формате "12:00 21.12.2025"
+function VoltageChart({ data }) {
+    // Function to format UTC time to local time in the format "HH:mm:ss DD.MM.YYYY"
     const formatTime = (utcTimeString) => {
         return moment.utc(utcTimeString).local().format('HH:mm:ss DD.MM.YYYY');
     };
@@ -15,14 +15,12 @@ function VoltageChart({ data, aggregationInfo }) {
         );
     }
 
-    // Преобразуем данные, форматируя время
+    // Transform data by formatting the time
     const formattedData = data.map(item => ({
         ...item,
         time: formatTime(item.time),
         originalTime: item.time
     }));
-
-    console.log(formattedData);
 
     return (
         <ResponsiveContainer width="100%" height={600}>

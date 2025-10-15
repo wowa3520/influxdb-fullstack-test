@@ -17,7 +17,7 @@ import { useTimeZone } from './contexts/TimeZoneContext';
 import './App.css';
 import 'react-datepicker/dist/react-datepicker.css';
 
-// Регистрируем русскую локаль для DatePicker
+// Register Russian locale for DatePicker
 registerLocale('ru', ru);
 
 function App() {

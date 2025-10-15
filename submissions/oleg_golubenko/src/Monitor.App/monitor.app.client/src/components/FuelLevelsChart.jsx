@@ -1,13 +1,13 @@
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import moment from 'moment';
 
-function FuelLevelsChart({ data, aggregationInfo }) {
-    // Функция для форматирования UTC времени в локальное время в формате "12:00 21.12.2025"
+function FuelLevelsChart({ data }) {
+    // Function to format UTC time to local time in the format "12:00 21.12.2025"
     const formatTime = (utcTimeString) => {
         return moment.utc(utcTimeString).local().format('HH:mm:ss DD.MM.YYYY');
     };
 
-    // Цвета для разных линий датчиков
+    // Colors for different sensor lines
     const colors = ['#8884d8', '#82ca9d', '#ffc658', '#ff7300', '#00ff00', '#ff00ff', '#00ffff', '#ff0000'];
 
     if (!data || Object.keys(data).length === 0) {
@@ -18,23 +18,23 @@ function FuelLevelsChart({ data, aggregationInfo }) {
         );
     }
 
-    // Получаем все уникальные временные метки из всех датчиков
+    // Collect all unique timestamps from all sensors
     const allTimes = new Set();
     Object.values(data).forEach(sensorData => {
         sensorData.forEach(item => allTimes.add(item.time));
     });
 
-    // Преобразуем в массив и сортируем
+    // Convert to an array and sort
     const sortedTimes = Array.from(allTimes).sort();
 
-    // Создаем объединенные данные для графика
+    // Create combined data for the chart
     const formattedData = sortedTimes.map(time => {
         const dataPoint = {
             time: formatTime(time),
             originalTime: time
         };
 
-        // Добавляем значения для каждого датчика
+        // Add values for each sensor
         Object.entries(data).forEach(([sensorId, sensorData]) => {
             const timePoint = sensorData.find(item => item.time === time);
             dataPoint[`sensor_${sensorId}`] = timePoint ? timePoint.value : null;
@@ -42,8 +42,6 @@ function FuelLevelsChart({ data, aggregationInfo }) {
 
         return dataPoint;
     });
-
-    console.log('FuelLevelsChart formattedData:', formattedData);
 
     return (
         <ResponsiveContainer width="100%" height={600}>
