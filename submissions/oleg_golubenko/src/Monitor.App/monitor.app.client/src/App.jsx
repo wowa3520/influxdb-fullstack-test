@@ -88,7 +88,7 @@ const convertDateToUTCISO = (date) => {
                 throw new Error('Invalid date range');
             }
 
-            const response = await fetch(`/api/telemetry?imei=${selectedImei}&start=${startIso}&end=${endIso}`);
+            const response = await fetch(`/api/v2/telemetry?imei=${selectedImei}&start=${startIso}&end=${endIso}`);
             if (!response.ok) {
                 throw new Error('Failed to fetch telemetry');
             }

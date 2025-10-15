@@ -6,6 +6,8 @@ public class TelemetrySnapshot
 
     public DateTime Time { get; set; }
 
+    public required long EventTime { get; set; }
+
     public GeoPoint? Location { get; set; }
 
     public double Speed { get; set; }

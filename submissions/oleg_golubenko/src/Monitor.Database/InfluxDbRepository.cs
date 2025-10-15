@@ -121,25 +121,36 @@ public sealed class InfluxDbRepository : IInfluxRepository, IDisposable
         List<FluxTable> tables = await QueryFluxAsync(flux);
 
         var telemetryData = tables.SelectMany(table => table.Records)
-            .Select(record => new TelemetrySnapshot
+            .Select(record =>
             {
-                Imei = imei,
-                Time = record.GetTimeInDateTime() ?? DateTime.MinValue,
-                Speed = record.GetValueByKey("speed") as double? ?? 0.0,
-                Fls485Levels = new Dictionary<int, double>
+                DateTime time = (record.GetTimeInDateTime() ?? DateTime.MinValue).ToUniversalTime();
+                long eventTime = ConvertToUnixSeconds(record.GetValueByKey("event_time"));
+
+                if (eventTime == default)
                 {
-                    [1] = record.GetValueByKey("fls485_level_1") as double? ?? 0.0,
-                    [2] = record.GetValueByKey("fls485_level_2") as double? ?? 0.0,
-                    [3] = record.GetValueByKey("fls485_level_3") as double? ?? 0.0,
-                    [4] = record.GetValueByKey("fls485_level_4") as double? ?? 0.0
-                },
-                Location = new GeoPoint
+                    eventTime = new DateTimeOffset(time).ToUnixTimeSeconds();
+                }
+
+                return new TelemetrySnapshot
                 {
-                    Latitude = record.GetValueByKey("latitude") as double? ?? 0.0,
-                    Longitude = record.GetValueByKey("longitude") as double? ?? 0.0,
-                    EventUnixTime = ConvertToUnixSeconds(record.GetValueByKey("event_time")),
-                },
-                MainPowerVoltage = record.GetValueByKey("main_power_voltage") as double? ?? 0.0,
+                    Imei = imei,
+                    Time = time,
+                    EventTime = eventTime,
+                    Speed = record.GetValueByKey("speed") as double? ?? 0.0,
+                    Fls485Levels = new Dictionary<int, double>
+                    {
+                        [1] = record.GetValueByKey("fls485_level_1") as double? ?? 0.0,
+                        [2] = record.GetValueByKey("fls485_level_2") as double? ?? 0.0,
+                        [3] = record.GetValueByKey("fls485_level_3") as double? ?? 0.0,
+                        [4] = record.GetValueByKey("fls485_level_4") as double? ?? 0.0
+                    },
+                    Location = new GeoPoint
+                    {
+                        Latitude = record.GetValueByKey("latitude") as double? ?? 0.0,
+                        Longitude = record.GetValueByKey("longitude") as double? ?? 0.0,
+                    },
+                    MainPowerVoltage = record.GetValueByKey("main_power_voltage") as double? ?? 0.0,
+                };
             })
             .Where(telemetry => telemetry.Time != DateTime.MinValue && HasValidCoordinates(telemetry.Location))
             .ToImmutableList();
@@ -154,9 +165,9 @@ public sealed class InfluxDbRepository : IInfluxRepository, IDisposable
 
     private static long ConvertToUnixSeconds(object? eventTime)
     {
-        if (eventTime == null)
+        if (eventTime is null)
         {
-            return 0L;
+            return default;
         }
 
         // If it's already a long/int, return as is (assuming it's already UNIX seconds)
@@ -185,7 +196,7 @@ public sealed class InfluxDbRepository : IInfluxRepository, IDisposable
             return (long)doubleValue;
         }
 
-        return 0L;
+        return default;
     }
 
     private Task<List<FluxTable>> QueryFluxAsync(string flux) =>

@@ -89,6 +89,91 @@ public class MonitorController : Controller
                 })
                 .ToList(),
 
+            Fls485Level2 = telemetry
+                .Select(t => new TimeIntValueDto
+                {
+                    Time = FormatTime(t.Time),
+                    Value = Convert.ToInt64(t.Fls485Levels.Values.Sum())
+                })
+                .ToList(),
+
+            MainPowerVoltage = telemetry
+                .Select(t => new TimeDoubleValueDto
+                {
+                    Time = FormatTime(t.Time),
+                    Value = Math.Round(t.MainPowerVoltage, 2)
+                })
+                .ToList()
+        };
+
+        var track = telemetry
+            .Where(t => t.Location != null)
+            .Select(t => new TrackPointDto
+            {
+                Time = FormatTime(t.Time),
+                EventTime = t.EventTime,
+                Lat = t.Location!.Latitude,
+                Lon = t.Location!.Longitude,
+            })
+            .ToList();
+
+        var response = new TelemetryResponseDto
+        {
+            Series = series,
+            Track = track,
+        };
+
+        return Ok(response);
+    }
+
+    [HttpGet("v2/telemetry")]
+    public async Task<IActionResult> GetTelemetryV2Async(
+        [FromQuery(Name = "imei")] string imei,
+        [FromQuery(Name = "start")] string? start = null,
+        [FromQuery(Name = "end")] string? end = null)
+    {
+        DateTime? startDate = null;
+        DateTime? endDate = null;
+
+        // Parse start date if provided
+        if (!string.IsNullOrWhiteSpace(start))
+        {
+            if (!DateTime.TryParse(start, out var parsedStart))
+            {
+                return BadRequest($"Invalid start date format: {start}");
+            }
+            startDate = parsedStart.ToUniversalTime();
+        }
+
+        // Parse end date if provided
+        if (!string.IsNullOrWhiteSpace(end))
+        {
+            if (!DateTime.TryParse(end, out var parsedEnd))
+            {
+                return BadRequest($"Invalid end date format: {end}");
+            }
+            endDate = parsedEnd.ToUniversalTime();
+        }
+
+        // Validate date range
+        if (startDate.HasValue && endDate.HasValue && startDate.Value >= endDate.Value)
+        {
+            return BadRequest("Start date must be earlier than end date");
+        }
+
+        var telemetryResult = await _influxRepository.GetTelemetriesAsync(imei, startDate, endDate);
+        var telemetry = telemetryResult.Data;
+
+        var series = new TelemetryV2SeriesDto
+        {
+            Speed = telemetry
+                .Select(t => new TimeIntValueDto
+                {
+                    Time = FormatTime(t.Time),
+                    Value = Convert.ToInt64(t.Speed)
+                })
+                .ToList(),
+
             Fls485Levels = telemetry
                 .SelectMany(t => t.Fls485Levels.Keys)
                 .Distinct()
@@ -112,7 +197,7 @@ public class MonitorController : Controller
                 .ToList(),
 
             MainPowerVoltage = telemetry
-                .Select(t => new TimeValueDto
+                .Select(t => new TimeDoubleValueDto
                 {
                     Time = FormatTime(t.Time),
                     Value = Math.Round(t.MainPowerVoltage, 2)
@@ -125,13 +210,13 @@ public class MonitorController : Controller
             .Select(t => new TrackPointDto
             {
                 Time = FormatTime(t.Time),
+                EventTime = t.EventTime,
                 Lat = t.Location!.Latitude,
                 Lon = t.Location!.Longitude,
-                EventTime = new DateTimeOffset(t.Time).ToUnixTimeSeconds()
             })
             .ToList();
 
-        var response = new TelemetryResponseDto
+        var response = new TelemetryV2ResponseDto
         {
             Series = series,
             Track = track,
