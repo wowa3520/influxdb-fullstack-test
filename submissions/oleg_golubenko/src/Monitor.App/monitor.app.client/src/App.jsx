@@ -4,6 +4,7 @@ import Row from 'react-bootstrap/Row';
 import Col from 'react-bootstrap/Col';
 import Form from 'react-bootstrap/Form';
 import Button from 'react-bootstrap/Button';
+import Alert from 'react-bootstrap/Alert';
 import DatePicker, { registerLocale } from 'react-datepicker';
 import { ru } from 'date-fns/locale';
 import moment from 'moment-timezone';
@@ -31,6 +32,7 @@ const [fuelLevelsData, setFuelLevelsData] = useState({});
     const [trackData, setTrackData] = useState([]);
     const [loadingTelemetry, setLoadingTelemetry] = useState(false);
     const [aggregationInfo, setAggregationInfo] = useState(null);
+    const [error, setError] = useState(null);
     
 // Date range state - initialize with timezone when available
 const [startDate, setStartDate] = useState(() => {
@@ -47,22 +49,26 @@ const convertDateToUTCISO = (date) => {
     return moment.tz(date, timeZone).utc().toISOString();
 };
 
-    useEffect(() => {
-        const fetchImeis = async () => {
-            try {
-                const response = await fetch('/api/imeis');
-                if (!response.ok) {
-                    throw new Error('Failed to fetch IMEIs');
-                }
-                const data = await response.json();
-                setImeis(data);
-                setLoading(false);
-            } catch (error) {
-                console.error('Error fetching IMEIs:', error);
-                setLoading(false);
+    const fetchImeis = async () => {
+        try {
+            setLoading(true);
+            setError(null);
+            const response = await fetch('/api/imeis');
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(`Не удалось загрузить список IMEI: ${response.status} ${response.statusText}${errorText ? ` - ${errorText}` : ''}`);
             }
-        };
+            const data = await response.json();
+            setImeis(data);
+            setLoading(false);
+        } catch (error) {
+            console.error('Error fetching IMEIs:', error);
+            setError(`Ошибка при загрузке списка IMEI: ${error.message}`);
+            setLoading(false);
+        }
+    };
 
+    useEffect(() => {
         fetchImeis();
     }, []);
 
@@ -78,6 +84,7 @@ const convertDateToUTCISO = (date) => {
         }
 
         setLoadingTelemetry(true);
+        setError(null);
 
         try {
             // Convert dates from local timezone to UTC ISO format
@@ -85,12 +92,13 @@ const convertDateToUTCISO = (date) => {
             const endIso = convertDateToUTCISO(endDate);
             
             if (!startIso || !endIso) {
-                throw new Error('Invalid date range');
+                throw new Error('Некорректный диапазон дат');
             }
 
             const response = await fetch(`/api/v2/telemetry?imei=${selectedImei}&start=${startIso}&end=${endIso}`);
             if (!response.ok) {
-                throw new Error('Failed to fetch telemetry');
+                const errorText = await response.text();
+                throw new Error(`Не удалось загрузить данные телеметрии: ${response.status} ${response.statusText}${errorText ? ` - ${errorText}` : ''}`);
             }
             const data = await response.json();
             setSpeedData(data.series.speed);
@@ -104,6 +112,7 @@ const convertDateToUTCISO = (date) => {
             });
         } catch (error) {
             console.error('Error fetching telemetry:', error);
+            setError(`Ошибка при загрузке данных телеметрии: ${error.message}`);
             setSpeedData([]);
             setVoltageData([]);
             setFuelLevelsData({});
@@ -133,7 +142,7 @@ const convertDateToUTCISO = (date) => {
     return (
         <Container className="mt-2 mb-4">
             <Row>
-                <Col xs="12" lg="6"><h1>Monitor</h1></Col>
+                <Col xs="12" lg="6"><h1>Монитор</h1></Col>
                 <Col xs="12" lg="6" style={{ textAlign: 'right', display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
                     <div aria-live="polite" style={{ fontSize: '0.95rem' }}>
                         <span style={{ color: '#6c757d', marginRight: 6 }}>Часовой пояс:</span>
@@ -148,6 +157,32 @@ const convertDateToUTCISO = (date) => {
                         <div className="text-center text-muted">
                             Загрузка настроек временной зоны...
                         </div>
+                    </Col>
+                </Row>
+            )}
+            {error && (
+                <Row className="mb-3">
+                    <Col xs="12">
+                        <Alert variant="danger" dismissible onClose={() => setError(null)}>
+                            <Alert.Heading>Ошибка загрузки данных</Alert.Heading>
+                            <p>{error}</p>
+                            <div className="d-flex gap-2">
+                                <Button 
+                                    variant="outline-danger" 
+                                    size="sm" 
+                                    onClick={() => {
+                                        if (error.includes('IMEI')) {
+                                            fetchImeis();
+                                        } else if (selectedImei && timeZone) {
+                                            fetchTelemetry();
+                                        }
+                                    }}
+                                    disabled={loading || loadingTelemetry}
+                                >
+                                    {(loading || loadingTelemetry) ? 'Загрузка...' : 'Повторить попытку'}
+                                </Button>
+                            </div>
+                        </Alert>
                     </Col>
                 </Row>
             )}
