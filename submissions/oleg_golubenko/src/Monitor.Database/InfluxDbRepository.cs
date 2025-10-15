@@ -15,6 +15,9 @@ namespace Monitor.Database;
 
 public sealed class InfluxDbRepository : IInfluxRepository, IDisposable
 {
+    private const int ImeiDaysOffset = 90;
+    private const string Iso8601DateTimeFormat = "yyyy-MM-ddTHH:mm:ssZ";
+
     private readonly InfluxDBClient _client;
     private readonly InfluxConfig _influxConfig;
 
@@ -28,7 +31,7 @@ public sealed class InfluxDbRepository : IInfluxRepository, IDisposable
     {
         var flux = $"""
             from(bucket:"{_influxConfig.Bucket}") 
-            |> range(start: -90d)
+            |> range(start: -{ImeiDaysOffset}d)
             |> filter(fn: (r) => r._measurement == "{_influxConfig.Measurement}")
             |> keep(columns: ["imei"])
             |> group()
@@ -52,7 +55,7 @@ public sealed class InfluxDbRepository : IInfluxRepository, IDisposable
 
         var flux = $"""
             from(bucket:"{_influxConfig.Bucket}") 
-            |> range(start: -90d)
+            |> range(start: -{ImeiDaysOffset}d)
             |> filter(fn: (r) => r["_measurement"] == "{_influxConfig.Measurement}")
             |> filter(fn: (r) => r["imei"] == "{imei}")
             |> keep(columns: ["_field"])
@@ -92,8 +95,8 @@ public sealed class InfluxDbRepository : IInfluxRepository, IDisposable
             endTime = DateTime.SpecifyKind(endTime, DateTimeKind.Utc);
         }
 
-        var startTimeStr = startTime.ToString("yyyy-MM-ddTHH:mm:ssZ");
-        var endTimeStr = endTime.ToString("yyyy-MM-ddTHH:mm:ssZ");
+        var startTimeStr = startTime.ToString(Iso8601DateTimeFormat);
+        var endTimeStr = endTime.ToString(Iso8601DateTimeFormat);
 
         // Calculate duration and get appropriate aggregation window
         var duration = endTime - startTime;
